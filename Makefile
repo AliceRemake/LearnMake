@@ -1,36 +1,51 @@
-MAKEFLAGS += --no-print-directory
-
 SRC_DIR = src
+OBJ_DIR = obj
 BIN_DIR = bin
-INC_DIR = $(SRC_DIR)/inc
+INC_DIR = inc
+LIB_DIR = lib
 
-LIB_FILES = $(wildcard $(SRC_DIR)/lib/*.c)
-OBJ_FILES = $(patsubst $(SRC_DIR)/%.c,$(BIN_DIR)/%.o,$(LIB_FILES))
+LIB_INCS = $(wildcard $(SRC_DIR)/$(INC_DIR)/*.h)
+LIB_SRCS = $(wildcard $(SRC_DIR)/$(LIB_DIR)/*.c)
+LIB_OBJS = $(LIB_SRCS:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
+EXE_SRCS = $(wildcard $(SRC_DIR)/*.c)
+EXE_OBJS = $(EXE_SRCS:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
 
-CFLAGS = -Wall -Wextra -I$(INC_DIR)
+MAKEFLAGS += --no-print-directory
+CFLAGS = -Wall -Wextra -I$(SRC_DIR)/$(INC_DIR)
 
-all: main
-	compiledb -n -o $(BIN_DIR)/compile_commands.json make
+all: $(BIN_DIR)/main.exe $(OBJ_DIR)/compile_commands.json
 
-run: main
-	@./main
-
-main: main.o $(OBJ_FILES)
-	$(CC) $(CFLAGS) $(BIN_DIR)/main.o $(OBJ_FILES) -o main
-
-main.o: $(SRC_DIR)/main.c
-	@mkdir -p $(BIN_DIR)
-	$(CC) $(CFLAGS) $(SRC_DIR)/main.c -c -o $(BIN_DIR)/main.o
-
-$(BIN_DIR)/lib/%.o: $(SRC_DIR)/lib/%.c
-	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $< -c -o $@
-
-clean:
-	@$(RM) main *.o -r $(BIN_DIR)
+run: $(BIN_DIR)/main.exe
+	@./$(BIN_DIR)/main.exe
 
 watch:
 	@watchexec -q -c -w . make run
 
-.PHONY: all run clean watch
+test:
+
+clean:
+	@$(RM) -r $(OBJ_DIR) $(BIN_DIR)
+
+debug:
+	@echo "LIB_SRCS=$(LIB_SRCS)"
+	@echo "LIB_OBJS=$(LIB_OBJS)"
+	@echo "EXE_SRCS=$(EXE_SRCS)"
+	@echo "EXE_OBJS=$(EXE_OBJS)"
+
+.PHONY: all run watch test clean debug
+
+$(BIN_DIR)/main.exe: $(OBJ_DIR)/main.o $(LIB_OBJS)
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(OBJ_DIR)/main.o $(LIB_OBJS) -o $(BIN_DIR)/main.exe
+
+$(OBJ_DIR)/main.o: $(SRC_DIR)/main.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $(SRC_DIR)/main.c -c -o $(OBJ_DIR)/main.o
+
+$(OBJ_DIR)/$(LIB_DIR)/%.o: $(SRC_DIR)/$(LIB_DIR)/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) $< -c -o $@
+
+$(OBJ_DIR)/compile_commands.json: $(LIB_INCS) $(LIB_SRCS) $(EXE_SRCS) Makefile
+	compiledb -n -o $(OBJ_DIR)/compile_commands.json make
 
